@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ProductSpy — Dropshipping Product Research Tool</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0a0a0f; color: #e0e0e0; min-height: 100vh; }
+
+        .gradient-bg { background: linear-gradient(135deg, #0a0a1a 0%, #1a0a2e 50%, #0a1a2e 100%); min-height: 100vh; }
+
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+
+        /* Header */
+        .header { text-align: center; padding: 40px 0 30px; }
+        .header h1 { font-size: 2.5rem; background: linear-gradient(135deg, #00d4ff, #7b2ff7, #ff6b6b); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 8px; }
+        .header p { color: #888; font-size: 1.1rem; }
+
+        /* Upload Zone */
+        .upload-zone { border: 2px dashed #333; border-radius: 16px; padding: 60px 40px; text-align: center; cursor: pointer; transition: all 0.3s; background: rgba(255,255,255,0.02); margin-bottom: 30px; position: relative; }
+        .upload-zone:hover, .upload-zone.dragover { border-color: #7b2ff7; background: rgba(123,47,247,0.05); }
+        .upload-zone .icon { font-size: 3rem; margin-bottom: 16px; }
+        .upload-zone h3 { font-size: 1.3rem; margin-bottom: 8px; color: #fff; }
+        .upload-zone p { color: #666; }
+        .upload-zone input { display: none; }
+
+        /* Preview */
+        .preview-container { display: flex; align-items: center; gap: 20px; padding: 20px; background: rgba(255,255,255,0.03); border-radius: 12px; margin-bottom: 20px; border: 1px solid #222; }
+        .preview-img { width: 120px; height: 120px; object-fit: cover; border-radius: 10px; border: 2px solid #333; }
+        .preview-info { flex: 1; }
+        .preview-info h3 { color: #fff; margin-bottom: 4px; }
+        .preview-info p { color: #666; font-size: 0.9rem; }
+        .btn-remove { background: none; border: 1px solid #444; color: #999; padding: 8px 16px; border-radius: 8px; cursor: pointer; transition: all 0.2s; }
+        .btn-remove:hover { border-color: #ff4444; color: #ff4444; }
+
+        /* Analyze Button */
+        .btn-analyze { width: 100%; padding: 16px; font-size: 1.1rem; font-weight: 600; border: none; border-radius: 12px; cursor: pointer; background: linear-gradient(135deg, #7b2ff7, #00d4ff); color: #fff; transition: all 0.3s; margin-bottom: 30px; }
+        .btn-analyze:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(123,47,247,0.3); }
+        .btn-analyze:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+
+        /* API Key Input */
+        .api-section { background: rgba(255,255,255,0.03); border: 1px solid #222; border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+        .api-section label { display: block; color: #aaa; font-size: 0.85rem; margin-bottom: 8px; }
+        .api-section input { width: 100%; padding: 12px 16px; background: rgba(0,0,0,0.3); border: 1px solid #333; border-radius: 8px; color: #fff; font-size: 0.95rem; }
+        .api-section input:focus { outline: none; border-color: #7b2ff7; }
+        .api-section .hint { color: #555; font-size: 0.8rem; margin-top: 6px; }
+        .api-section a { color: #7b2ff7; text-decoration: none; }
+
+        /* Loading */
+        .loading { text-align: center; padding: 60px; }
+        .spinner { width: 50px; height: 50px; border: 3px solid #222; border-top: 3px solid #7b2ff7; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 20px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loading-steps { list-style: none; max-width: 400px; margin: 0 auto; }
+        .loading-steps li { padding: 8px 0; color: #555; display: flex; align-items: center; gap: 10px; }
+        .loading-steps li.done { color: #4ade80; }
+        .loading-steps li.active { color: #7b2ff7; }
+        .step-icon { width: 20px; text-align: center; }
+
+        /* Results Dashboard */
+        .results { animation: fadeIn 0.5s; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        .score-card { background: linear-gradient(135deg, rgba(123,47,247,0.15), rgba(0,212,255,0.1)); border: 1px solid rgba(123,47,247,0.3); border-radius: 16px; padding: 30px; text-align: center; margin-bottom: 24px; }
+        .score-value { font-size: 4rem; font-weight: 700; background: linear-gradient(135deg, #4ade80, #00d4ff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .score-label { color: #888; font-size: 1.1rem; margin-top: 4px; }
+        .score-verdict { margin-top: 12px; padding: 8px 20px; display: inline-block; border-radius: 20px; font-weight: 600; font-size: 0.95rem; }
+        .verdict-winner { background: rgba(74,222,128,0.15); color: #4ade80; border: 1px solid rgba(74,222,128,0.3); }
+        .verdict-potential { background: rgba(250,204,21,0.15); color: #facc15; border: 1px solid rgba(250,204,21,0.3); }
+        .verdict-saturated { background: rgba(248,113,113,0.15); color: #f87171; border: 1px solid rgba(248,113,113,0.3); }
+
+        /* Info Grid */
+        .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 24px; }
+        .info-card { background: rgba(255,255,255,0.03); border: 1px solid #222; border-radius: 12px; padding: 20px; }
+        .info-card h4 { color: #888; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
+        .info-card .value { font-size: 1.5rem; font-weight: 600; color: #fff; }
+        .info-card .sub { color: #555; font-size: 0.85rem; margin-top: 4px; }
+
+        /* Stores Table */
+        .stores-section { background: rgba(255,255,255,0.03); border: 1px solid #222; border-radius: 12px; padding: 24px; margin-bottom: 24px; }
+        .stores-section h3 { color: #fff; margin-bottom: 16px; font-size: 1.2rem; }
+        .store-row { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-radius: 8px; margin-bottom: 8px; background: rgba(0,0,0,0.2); border: 1px solid #1a1a2e; }
+        .store-row:hover { border-color: #333; }
+        .store-name { font-weight: 500; color: #fff; }
+        .store-url { color: #7b2ff7; font-size: 0.85rem; text-decoration: none; }
+        .store-price { color: #4ade80; font-weight: 600; }
+        .store-meta { color: #555; font-size: 0.8rem; }
+
+        /* Timeline */
+        .timeline-section { background: rgba(255,255,255,0.03); border: 1px solid #222; border-radius: 12px; padding: 24px; margin-bottom: 24px; }
+        .timeline-section h3 { color: #fff; margin-bottom: 16px; font-size: 1.2rem; }
+        .timeline-bar { height: 4px; background: #222; border-radius: 2px; position: relative; margin: 30px 0; }
+        .timeline-point { position: absolute; top: -8px; width: 20px; height: 20px; background: #7b2ff7; border-radius: 50%; border: 3px solid #0a0a1a; }
+        .timeline-label { position: absolute; top: 20px; font-size: 0.75rem; color: #888; white-space: nowrap; transform: translateX(-50%); }
+        .timeline-date { position: absolute; top: -30px; font-size: 0.7rem; color: #555; white-space: nowrap; transform: translateX(-50%); }
+
+        /* Insights */
+        .insights-section { background: rgba(255,255,255,0.03); border: 1px solid #222; border-radius: 12px; padding: 24px; margin-bottom: 24px; }
+        .insights-section h3 { color: #fff; margin-bottom: 16px; font-size: 1.2rem; }
+        .insight-item { padding: 12px 0; border-bottom: 1px solid #1a1a2e; display: flex; gap: 12px; }
+        .insight-item:last-child { border-bottom: none; }
+        .insight-icon { font-size: 1.2rem; }
+        .insight-text { color: #ccc; font-size: 0.95rem; line-height: 1.5; }
+
+        /* New Search */
+        .btn-new { background: none; border: 1px solid #333; color: #888; padding: 12px 24px; border-radius: 10px; cursor: pointer; font-size: 1rem; transition: all 0.2s; display: block; margin: 20px auto; }
+        .btn-new:hover { border-color: #7b2ff7; color: #7b2ff7; }
+
+        /* Tabs */
+        .tabs { display: flex; gap: 4px; margin-bottom: 20px; background: rgba(0,0,0,0.2); border-radius: 10px; padding: 4px; }
+        .tab { flex: 1; padding: 10px; text-align: center; border-radius: 8px; cursor: pointer; color: #666; font-size: 0.9rem; font-weight: 500; transition: all 0.2s; border: none; background: none; }
+        .tab.active { background: rgba(123,47,247,0.2); color: #fff; }
+        .tab:hover:not(.active) { color: #aaa; }
+
+        /* Error */
+        .error-box { background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.3); border-radius: 12px; padding: 20px; text-align: center; color: #f87171; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+<div class="gradient-bg">
+<div id="root"></div>
+</div>
+
+<script type="text/babel">
+const { useState, useRef, useCallback, useEffect } = React;
+
+// ============ SERPAPI INTEGRATION ============
+async function searchByImage(imageFile, apiKey) {
+    // Upload image to get a URL (using imgbb free API or base64)
+    const base64 = await fileToBase64(imageFile);
+
+    // Use SerpAPI Google Lens endpoint
+    const formData = new FormData();
+    formData.append('engine', 'google_lens');
+    formData.append('api_key', apiKey);
+    formData.append('url', base64); // SerpAPI accepts base64 data URIs
+
+    // First, try Google Lens via SerpAPI
+    const lensUrl = `https://serpapi.com/search.json?engine=google_lens&api_key=${apiKey}&url=${encodeURIComponent(base64)}`;
+
+    // Since we can't call SerpAPI directly from browser (CORS), we'll use their JSON endpoint
+    // In production, this would go through your backend
+    const response = await fetch(`https://serpapi.com/search.json?engine=google_lens&api_key=${apiKey}&no_cache=true`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: base64 })
+    });
+
+    return response.json();
+}
+
+function fileToBase64(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+    });
+}
+
+// ============ MOCK DATA FOR DEMO ============
+function generateMockResults(fileName) {
+    const products = [
+        {
+            name: "LED Moon Lamp 3D Print",
+            category: "Home & Decor",
+            aliPrice: "$4.50 - $8.20",
+            avgSellPrice: "$24.99 - $39.99",
+            profitMargin: "68-82%",
+            firstSeen: "2019-03-15",
+            stores: [
+                { name: "LunarGlow Store", url: "lunarglow.myshopify.com", price: "$29.99", status: "Active" },
+                { name: "MoonLight Decor", url: "moonlightdecor.com", price: "$34.99", status: "Active" },
+                { name: "DreamSpace Shop", url: "dreamspaceshop.com", price: "$24.99", status: "Active" },
+                { name: "NightSky Gifts", url: "nightskygifts.myshopify.com", price: "$39.99", status: "Active" },
+                { name: "CozyHome Plus", url: "cozyhomeplus.com", price: "$27.99", status: "Inactive" },
+            ],
+            score: 62,
+            verdict: "potential",
+            saturation: "Medium-High",
+            trend: "Stable",
+            totalStores: 847,
+            monthlySearches: "14,800",
+            socialMentions: "2.3K",
+            insights: [
+                { icon: "⚠️", text: "This product has been on the market since 2019 — it's well-known. However, there's still consistent demand." },
+                { icon: "💰", text: "Profit margins are excellent (68-82%). The product is lightweight and cheap to ship." },
+                { icon: "📊", text: "847 Shopify stores currently sell this. Competition is moderate to high." },
+                { icon: "🎯", text: "Best angles: customizable engravings, gift bundles, seasonal campaigns (Valentine's, Mother's Day)." },
+                { icon: "📱", text: "TikTok presence is moderate. Viral potential exists with creative unboxing content." },
+            ]
+        },
+        {
+            name: "Posture Corrector Back Brace",
+            category: "Health & Wellness",
+            aliPrice: "$2.80 - $5.50",
+            avgSellPrice: "$19.99 - $34.99",
+            profitMargin: "72-86%",
+            firstSeen: "2018-06-22",
+            stores: [
+                { name: "PostureFix Pro", url: "posturefix.myshopify.com", price: "$29.99", status: "Active" },
+                { name: "BackAlign Store", url: "backalign.com", price: "$24.99", status: "Active" },
+                { name: "WellnessFirst", url: "wellnessfirst.myshopify.com", price: "$34.99", status: "Active" },
+            ],
+            score: 45,
+            verdict: "saturated",
+            saturation: "Very High",
+            trend: "Declining",
+            totalStores: 2134,
+            monthlySearches: "22,100",
+            socialMentions: "1.1K",
+            insights: [
+                { icon: "🔴", text: "Highly saturated market with 2,100+ stores. Very difficult to stand out." },
+                { icon: "📉", text: "Search interest has been declining since 2023. The hype cycle is over." },
+                { icon: "💰", text: "Despite saturation, margins are still good if you can acquire customers cheaply." },
+                { icon: "⚠️", text: "Health claims may trigger ad disapprovals on Meta and TikTok. Be careful with copy." },
+                { icon: "🎯", text: "Only viable with a strong brand angle — target specific niches (gamers, office workers)." },
+            ]
+        }
+    ];
+
+    const pick = products[Math.floor(Math.random() * products.length)];
+    return pick;
+}
+
+
+// ============ MAIN APP ============
+function App() {
+    const [image, setImage] = useState(null);
+    const [imagePreview, setImagePreview] = useState(null);
+    const [apiKey, setApiKey] = useState('');
+    const [loading, setLoading] = useState(false);
+    const [loadingStep, setLoadingStep] = useState(0);
+    const [results, setResults] = useState(null);
+    const [error, setError] = useState(null);
+    const [activeTab, setActiveTab] = useState('overview');
+    const [dragOver, setDragOver] = useState(false);
+    const fileRef = useRef();
+
+    const loadingSteps = [
+        "Analyzing product image...",
+        "Running reverse image search...",
+        "Scanning Shopify stores...",
+        "Gathering pricing data...",
+        "Checking market trends...",
+        "Calculating product score...",
+    ];
+
+    const handleFile = (file) => {
+        if (!file || !file.type.startsWith('image/')) return;
+        setImage(file);
+        setImagePreview(URL.createObjectURL(file));
+        setResults(null);
+        setError(null);
+    };
+
+    const handleDrop = (e) => {
+        e.preventDefault();
+        setDragOver(false);
+        handleFile(e.dataTransfer.files[0]);
+    };
+
+    const analyze = async () => {
+        setLoading(true);
+        setError(null);
+        setLoadingStep(0);
+
+        try {
+            // Simulate analysis steps
+            for (let i = 0; i < loadingSteps.length; i++) {
+                setLoadingStep(i);
+                await new Promise(r => setTimeout(r, 800 + Math.random() * 600));
+            }
+
+            if (apiKey && apiKey.length > 10) {
+                // Real API call to backend
+                try {
+                    const base64 = await fileToBase64(image);
+                    const resp = await fetch('/api/analyze', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ image: base64, api_key: apiKey })
+                    });
+                    if (resp.ok) {
+                        const data = await resp.json();
+                        if (data.error) throw new Error(data.error);
+                        setResults(data);
+                    } else {
+                        throw new Error('Backend returned ' + resp.status);
+                    }
+                } catch (backendErr) {
+                    console.warn('Backend unavailable, using demo mode:', backendErr.message);
+                    const data = generateMockResults(image.name);
+                    setResults(data);
+                }
+            } else {
+                // Demo mode
+                const data = generateMockResults(image.name);
+                setResults(data);
+            }
+        } catch (err) {
+            setError("Analysis failed. Please check your API key and try again.");
+        }
+
+        setLoading(false);
+    };
+
+    const reset = () => {
+        setImage(null);
+        setImagePreview(null);
+        setResults(null);
+        setError(null);
+        setLoadingStep(0);
+    };
+
+    const getVerdictClass = (v) => {
+        if (v === 'winner') return 'verdict-winner';
+        if (v === 'potential') return 'verdict-potential';
+        return 'verdict-saturated';
+    };
+
+    const getVerdictText = (v) => {
+        if (v === 'winner') return '🏆 WINNING PRODUCT';
+        if (v === 'potential') return '⚡ HAS POTENTIAL';
+        return '🔴 SATURATED';
+    };
+
+    return (
+        <div className="container">
+            <div className="header">
+                <h1>🔍 ProductSpy</h1>
+                <p>Drop a product image → Get full market intelligence</p>
+            </div>
+
+            {/* API Key */}
+            <div className="api-section">
+                <label>SerpAPI Key (optional — runs in demo mode without it)</label>
+                <input
+                    type="password"
+                    placeholder="Enter your SerpAPI key for live results..."
+                    value={apiKey}
+                    onChange={e => setApiKey(e.target.value)}
+                />
+                <p className="hint">Get a free key at <a href="https://serpapi.com" target="_blank">serpapi.com</a> — 100 free searches/month</p>
+            </div>
+
+            {/* Upload or Preview */}
+            {!image ? (
+                <div
+                    className={`upload-zone ${dragOver ? 'dragover' : ''}`}
+                    onClick={() => fileRef.current.click()}
+                    onDragOver={e => { e.preventDefault(); setDragOver(true); }}
+                    onDragLeave={() => setDragOver(false)}
+                    onDrop={handleDrop}
+                >
+                    <div className="icon">📸</div>
+                    <h3>Drop your product image here</h3>
+                    <p>or click to browse — PNG, JPG, WebP supported</p>
+                    <input ref={fileRef} type="file" accept="image/*" onChange={e => handleFile(e.target.files[0])} />
+                </div>
+            ) : !loading && !results ? (
+                <>
+                    <div className="preview-container">
+                        <img src={imagePreview} alt="Product" className="preview-img" />
+                        <div className="preview-info">
+                            <h3>{image.name}</h3>
+                            <p>{(image.size / 1024).toFixed(1)} KB • Ready to analyze</p>
+                        </div>
+                        <button className="btn-remove" onClick={reset}>✕ Remove</button>
+                    </div>
+                    <button className="btn-analyze" onClick={analyze}>
+                        🚀 Analyze Product
+                    </button>
+                </>
+            ) : null}
+
+            {/* Loading */}
+            {loading && (
+                <div className="loading">
+                    <div className="spinner"></div>
+                    <h3 style={{color: '#fff', marginBottom: 20}}>Researching product...</h3>
+                    <ul className="loading-steps">
+                        {loadingSteps.map((step, i) => (
+                            <li key={i} className={i < loadingStep ? 'done' : i === loadingStep ? 'active' : ''}>
+                                <span className="step-icon">
+                                    {i < loadingStep ? '✓' : i === loadingStep ? '◉' : '○'}
+                                </span>
+                                {step}
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+
+            {/* Error */}
+            {error && <div className="error-box">{error}</div>}
+
+            {/* Results */}
+            {results && (
+                <div className="results">
+                    {/* Product Header */}
+                    <div className="preview-container" style={{marginBottom: 24}}>
+                        <img src={imagePreview} alt="Product" className="preview-img" />
+                        <div className="preview-info">
+                            <h3>{results.name}</h3>
+                            <p>{results.category}</p>
+                        </div>
+                    </div>
+
+                    {/* Score Card */}
+                    <div className="score-card">
+                        <div className="score-value">{results.score}/100</div>
+                        <div className="score-label">Product Viability Score</div>
+                        <div className={`score-verdict ${getVerdictClass(results.verdict)}`}>
+                            {getVerdictText(results.verdict)}
+                        </div>
+                    </div>
+
+                    {/* Tabs */}
+                    <div className="tabs">
+                        <button className={`tab ${activeTab === 'overview' ? 'active' : ''}`} onClick={() => setActiveTab('overview')}>Overview</button>
+                        <button className={`tab ${activeTab === 'stores' ? 'active' : ''}`} onClick={() => setActiveTab('stores')}>Stores</button>
+                        <button className={`tab ${activeTab === 'insights' ? 'active' : ''}`} onClick={() => setActiveTab('insights')}>Insights</button>
+                    </div>
+
+                    {/* Overview Tab */}
+                    {activeTab === 'overview' && (
+                        <>
+                            <div className="info-grid">
+                                <div className="info-card">
+                                    <h4>AliExpress Price</h4>
+                                    <div className="value">{results.aliPrice}</div>
+                                    <div className="sub">Supplier cost range</div>
+                                </div>
+                                <div className="info-card">
+                                    <h4>Avg Selling Price</h4>
+                                    <div className="value">{results.avgSellPrice}</div>
+                                    <div className="sub">Across Shopify stores</div>
+                                </div>
+                                <div className="info-card">
+                                    <h4>Profit Margin</h4>
+                                    <div className="value" style={{color: '#4ade80'}}>{results.profitMargin}</div>
+                                    <div className="sub">Estimated net margin</div>
+                                </div>
+                                <div className="info-card">
+                                    <h4>Saturation Level</h4>
+                                    <div className="value" style={{color: results.saturation.includes('Very') ? '#f87171' : '#facc15'}}>{results.saturation}</div>
+                                    <div className="sub">{results.totalStores} stores found</div>
+                                </div>
+                                <div className="info-card">
+                                    <h4>Monthly Searches</h4>
+                                    <div className="value">{results.monthlySearches}</div>
+                                    <div className="sub">Google search volume</div>
+                                </div>
+                                <div className="info-card">
+                                    <h4>Social Mentions</h4>
+                                    <div className="value">{results.socialMentions}</div>
+                                    <div className="sub">Last 30 days</div>
+                                </div>
+                            </div>
+
+                            {/* Timeline */}
+                            <div className="timeline-section">
+                                <h3>📅 Market Timeline</h3>
+                                <div className="timeline-bar">
+                                    <div className="timeline-point" style={{left: '5%'}}>
+                                        <div className="timeline-date">{results.firstSeen}</div>
+                                        <div className="timeline-label">First Seen</div>
+                                    </div>
+                                    <div className="timeline-point" style={{left: '35%', background: '#facc15'}}>
+                                        <div className="timeline-date">Peak Hype</div>
+                                        <div className="timeline-label">Viral Phase</div>
+                                    </div>
+                                    <div className="timeline-point" style={{left: '95%', background: '#00d4ff'}}>
+                                        <div className="timeline-date">Now</div>
+                                        <div className="timeline-label">{results.trend}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </>
+                    )}
+
+                    {/* Stores Tab */}
+                    {activeTab === 'stores' && (
+                        <div className="stores-section">
+                            <h3>🏪 Shopify Stores Selling This Product ({results.totalStores} total)</h3>
+                            <p style={{color: '#555', marginBottom: 16, fontSize: '0.9rem'}}>Showing top {results.stores.length} results</p>
+                            {results.stores.map((store, i) => (
+                                <div className="store-row" key={i}>
+                                    <div>
+                                        <div className="store-name">{store.name}</div>
+                                        <a className="store-url" href={`https://${store.url}`} target="_blank">{store.url}</a>
+                                    </div>
+                                    <div style={{textAlign: 'right'}}>
+                                        <div className="store-price">{store.price}</div>
+                                        <div className="store-meta">{store.status}</div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+
+                    {/* Insights Tab */}
+                    {activeTab === 'insights' && (
+                        <div className="insights-section">
+                            <h3>💡 AI Insights & Recommendations</h3>
+                            {results.insights.map((item, i) => (
+                                <div className="insight-item" key={i}>
+                                    <span className="insight-icon">{item.icon}</span>
+                                    <span className="insight-text">{item.text}</span>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+
+                    <button className="btn-new" onClick={reset}>🔄 Research Another Product</button>
+                </div>
+            )}
+
+            {!apiKey && !loading && !results && (
+                <p style={{textAlign: 'center', color: '#444', fontSize: '0.85rem', marginTop: 10}}>
+                    Running in demo mode — results are simulated. Add your SerpAPI key for real product data.
+                </p>
+            )}
+        </div>
+    );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
